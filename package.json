@@ -1,6 +1,6 @@
 {
   "name": "react-native-cliqit",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "React Native bridge for CliqIt deferred deep linking (iOS + Android).",
   "main": "src/index.js",
   "types": "src/index.d.ts",
