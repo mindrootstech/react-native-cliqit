@@ -1,3 +1,12 @@
+export type CliqItCallbackPayload<T = any> = {
+  result: T | null;
+  error: string | null;
+};
+
+export type CliqItCallback<T = any> = (
+  payload: CliqItCallbackPayload<T>
+) => void;
+
 export type CliqItDeepLinkPayload = {
   url: string;
   path: string;
@@ -25,29 +34,50 @@ export type CliqItDeferredMatchResult =
   | {
       status: 'alreadyReported';
       note?: string;
-    }
-  | {
-      status: 'failed';
-      error: string;
     };
 
-export type CliqItLinkLookupResult =
-  | { status: 'resolved'; details: Record<string, string | null | undefined> }
-  | { status: 'failed'; error: string };
+export type CliqItLinkLookupResult = {
+  status: 'resolved';
+  [key: string]: any;
+};
 
-export type CliqItVerifyResult =
-  | { status: 'passed'; appId?: string | null; appName?: string | null }
-  | { status: 'mismatched'; appId?: string | null; appName?: string | null; message?: string }
-  | { status: 'error'; error: string };
+export type CliqItVerifyResult = {
+  status: 'ok' | 'mismatch';
+  ok?: boolean;
+  appId?: string | null;
+  appName?: string | null;
+  message?: string;
+  checks?: Record<string, { actual?: string; expected?: string; match?: boolean }>;
+  raw?: string;
+};
 
 export const LinkField: Record<string, string>;
 
-export function configure(apiKey: string): void;
-export function handleUrl(url: string): void;
-export function onDeepLink(listener: (payload: CliqItDeepLinkPayload) => void): () => void;
-export function onDeferredMatch(listener: (result: CliqItDeferredMatchResult) => void): () => void;
-export function onLinkLookup(listener: (result: CliqItLinkLookupResult) => void): () => void;
-export function onVerify(listener: (result: CliqItVerifyResult) => void): () => void;
+export function configure(
+  options: { apiKey: string },
+  callback?: CliqItCallback<{ ok: true }>
+): void;
+
+export function handleUrl(
+  options: { url: string },
+  callback?: CliqItCallback<{ ok: true; url: string }>
+): void;
+
+export function onDeepLink(
+  callback: CliqItCallback<CliqItDeepLinkPayload>
+): () => void;
+
+export function onDeferredMatch(
+  callback: CliqItCallback<CliqItDeferredMatchResult>
+): () => void;
+
+export function onLinkLookup(
+  callback: CliqItCallback<CliqItLinkLookupResult>
+): () => void;
+
+export function onVerify(
+  callback: CliqItCallback<CliqItVerifyResult>
+): () => void;
 
 declare const _default: {
   LinkField: typeof LinkField;
@@ -58,4 +88,5 @@ declare const _default: {
   onLinkLookup: typeof onLinkLookup;
   onVerify: typeof onVerify;
 };
+
 export default _default;

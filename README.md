@@ -6,12 +6,12 @@ React Native bridge for **CliqIt** deferred deep linking.
 - **Android:** Kotlin SDK + RN bridge included
 - **No npm publish required** — install from Git
 
-**Version:** `2.0.2`
+**Version:** `2.0.3`
 
 ## Install (Git)
 
 ```bash
-npm install git+https://github.com/mindrootstech/react-native-cliqit.git#v2.0.2
+npm install git+https://github.com/mindrootstech/react-native-cliqit.git#v2.0.3
 # or yarn / pnpm equivalent
 
 cd ios && pod install && cd ..
@@ -21,11 +21,13 @@ cd ios && pod install && cd ..
 
 ```json
 "dependencies": {
-  "react-native-cliqit": "git+https://github.com/mindrootstech/react-native-cliqit.git#v2.0.2"
+  "react-native-cliqit": "git+https://github.com/mindrootstech/react-native-cliqit.git#v2.0.3"
 }
 ```
 
 ## Usage
+
+All APIs use a `{ result, error }` callback object.
 
 ```js
 import { useEffect } from 'react';
@@ -33,27 +35,31 @@ import { Linking } from 'react-native';
 import CliqIt from 'react-native-cliqit';
 
 useEffect(() => {
-  CliqIt.configure('pk_live_…');
-
-  const offDeepLink = CliqIt.onDeepLink((payload) => {
-    console.log('deep link', payload.path, payload.isDeferred);
+  const offDeepLink = CliqIt.onDeepLink(({ result, error }) => {
+    if (error) return;
+    console.log('deep link', result.path, result.isDeferred);
   });
 
-  const offMatch = CliqIt.onDeferredMatch((result) => {
-    if (result.status === 'matched') {
+  const offMatch = CliqIt.onDeferredMatch(({ result, error }) => {
+    if (error) return;
+    if (result?.status === 'matched') {
       console.log('deferred', result.destinationPath);
     }
   });
 
-  const offVerify = CliqIt.onVerify((result) => {
-    console.log('verify', result.status);
+  const offVerify = CliqIt.onVerify(({ result, error }) => {
+    console.log('verify', error || result?.status);
+  });
+
+  CliqIt.configure({ apiKey: 'pk_live_…' }, ({ result, error }) => {
+    console.log('configured', result, error);
   });
 
   Linking.getInitialURL().then((url) => {
-    if (url) CliqIt.handleUrl(url);
+    if (url) CliqIt.handleUrl({ url }, ({ error }) => {});
   });
   const linkSub = Linking.addEventListener('url', ({ url }) => {
-    CliqIt.handleUrl(url);
+    CliqIt.handleUrl({ url });
   });
 
   return () => {
