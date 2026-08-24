@@ -6,12 +6,12 @@ React Native bridge for **CliqIt** deferred deep linking.
 - **Android:** Kotlin SDK + RN bridge included
 - **No npm publish required** — install from Git
 
-**Version:** `2.0.3`
+**Version:** `2.0.4`
 
 ## Install (Git)
 
 ```bash
-npm install git+https://github.com/mindrootstech/react-native-cliqit.git#v2.0.3
+npm install git+https://github.com/mindrootstech/react-native-cliqit.git#v2.0.4
 # or yarn / pnpm equivalent
 
 cd ios && pod install && cd ..
@@ -21,7 +21,7 @@ cd ios && pod install && cd ..
 
 ```json
 "dependencies": {
-  "react-native-cliqit": "git+https://github.com/mindrootstech/react-native-cliqit.git#v2.0.3"
+  "react-native-cliqit": "git+https://github.com/mindrootstech/react-native-cliqit.git#v2.0.4"
 }
 ```
 

@@ -34,8 +34,52 @@ internal object CliqItDeviceInfo {
   fun matchLocale(): String =
     Locale.getDefault().toLanguageTag().ifEmpty { Locale.getDefault().toString().replace('_', '-') }
 
-  fun languagesOrdered(): String =
-    Locale.getDefault().toLanguageTag()
+  fun languagesOrdered(): String {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      val list = android.os.LocaleList.getDefault()
+      (0 until list.size()).joinToString(",") { i -> list[i].toLanguageTag() }
+        .ifEmpty { Locale.getDefault().toLanguageTag() }
+    } else {
+      Locale.getDefault().toLanguageTag()
+    }
+  }
+
+  fun boldText(context: Context): Boolean {
+    return try {
+      android.provider.Settings.Secure.getInt(
+        context.contentResolver,
+        "accessibility_bold_text",
+        0,
+      ) == 1
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  fun reduceMotion(context: Context): Boolean {
+    return try {
+      val scale = android.provider.Settings.Global.getFloat(
+        context.contentResolver,
+        android.provider.Settings.Global.TRANSITION_ANIMATION_SCALE,
+        1f,
+      )
+      scale == 0f
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  fun increaseContrast(context: Context): Boolean {
+    return try {
+      android.provider.Settings.Secure.getInt(
+        context.contentResolver,
+        "high_text_contrast_enabled",
+        0,
+      ) == 1
+    } catch (_: Exception) {
+      false
+    }
+  }
 
   fun timezone(): String = TimeZone.getDefault().id
 

@@ -272,6 +272,8 @@ object CliqItSDK {
 
   private fun buildMatchBody(ctx: Context): JSONObject {
     val (level, charging) = CliqItDeviceInfo.battery(ctx)
+    // Collect WebView fingerprints before POST (same signals as iOS).
+    val web = CliqItWebFingerprint.collect(ctx)
     return JSONObject().apply {
       put("platform", "android")
       put("packageName", CliqItDeviceInfo.packageName(ctx))
@@ -293,15 +295,18 @@ object CliqItSDK {
       putOpt("currency", CliqItDeviceInfo.currencyCode())
       putOpt("regionCode", CliqItDeviceInfo.regionCode())
       put("dynamicTypeSize", CliqItDeviceInfo.fontScale(ctx))
+      put("boldText", CliqItDeviceInfo.boldText(ctx))
+      put("reduceMotion", CliqItDeviceInfo.reduceMotion(ctx))
+      put("increaseContrast", CliqItDeviceInfo.increaseContrast(ctx))
       put("hardwareConcurrency", CliqItDeviceInfo.hardwareConcurrency())
       put("devicePixelRatioBucket", CliqItDeviceInfo.devicePixelRatioBucket(ctx))
       putOpt("clickSessionId", launchClickSessionId)
-      // ponytail: WebView fingerprint not ported yet — device signals still go up.
-      put("canvasHash", JSONObject.NULL)
-      put("webglHash", JSONObject.NULL)
-      put("webglVendor", JSONObject.NULL)
-      put("gpuRenderer", JSONObject.NULL)
-      put("audioFingerprint", JSONObject.NULL)
+      web?.clockSkewMs?.let { put("clockSkewMs", it) }
+      putOpt("canvasHash", web?.canvasHash)
+      putOpt("webglHash", web?.webglHash)
+      putOpt("webglVendor", web?.webglVendor)
+      putOpt("gpuRenderer", web?.gpuRenderer)
+      putOpt("audioFingerprint", web?.audioFingerprint)
     }
   }
 
