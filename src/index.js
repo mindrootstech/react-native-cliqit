@@ -55,8 +55,8 @@ function listen(eventName, mapRaw, callback) {
 }
 
 /** Unified direct + deferred payload. `status: failed` → error set. */
-function mapDeepLink(raw) {
-  if (!raw) return { result: null, error: 'Empty deep link payload' };
+function mapLinkReceived(raw) {
+  if (!raw) return { result: null, error: 'Empty link payload' };
   if (raw.status === 'failed') {
     return { result: raw, error: raw.error || 'Link / deferred match failed' };
   }
@@ -128,21 +128,29 @@ const CliqIt = {
    * Direct opens + deferred match outcomes (same fields).
    * @param {(payload: { result: object | null, error: string | null }) => void} callback
    */
-  onDeepLink(callback) {
-    return listen('CliqItDeepLink', mapDeepLink, callback);
+  onLinkReceived(callback) {
+    return listen('CliqItLinkReceived', mapLinkReceived, callback);
   },
 
   /**
-   * @deprecated Use onDeepLink — same unified payload (filter `isDeferred` / `status`).
+   * @deprecated Use onLinkReceived
+   * @param {(payload: { result: object | null, error: string | null }) => void} callback
+   */
+  onDeepLink(callback) {
+    return CliqIt.onLinkReceived(callback);
+  },
+
+  /**
+   * @deprecated Use onLinkReceived — same unified payload (filter `isDeferred` / `status`).
    * @param {(payload: { result: object | null, error: string | null }) => void} callback
    */
   onDeferredMatch(callback) {
     if (typeof callback !== 'function') {
       throw new Error('CliqIt.onDeferredMatch: pass ({ result, error }) => { ... }');
     }
-    const sub = emitter.addListener('CliqItDeepLink', (raw) => {
+    const sub = emitter.addListener('CliqItLinkReceived', (raw) => {
       if (!raw?.isDeferred && raw?.status !== 'alreadyReported') return;
-      callback(mapDeepLink(raw));
+      callback(mapLinkReceived(raw));
     });
     return () => sub.remove();
   },

@@ -8,7 +8,7 @@ export type CliqItCallback<T = any> = (
 ) => void;
 
 /** Unified direct + deferred result (same fields every time). */
-export type CliqItDeepLinkPayload = {
+export type CliqItLinkReceivedPayload = {
   url: string;
   path: string;
   pathComponents: string[];
@@ -27,8 +27,10 @@ export type CliqItDeepLinkPayload = {
   shouldNavigate?: boolean;
 };
 
-/** @deprecated Use CliqItDeepLinkPayload */
-export type CliqItDeferredMatchResult = CliqItDeepLinkPayload;
+/** @deprecated Use CliqItLinkReceivedPayload */
+export type CliqItDeepLinkPayload = CliqItLinkReceivedPayload;
+/** @deprecated Use CliqItLinkReceivedPayload */
+export type CliqItDeferredMatchResult = CliqItLinkReceivedPayload;
 
 export type CliqItLinkLookupResult = {
   status: 'resolved';
@@ -57,13 +59,18 @@ export function handleUrl(
   callback?: CliqItCallback<{ ok: true; url: string }>
 ): void;
 
-export function onDeepLink(
-  callback: CliqItCallback<CliqItDeepLinkPayload>
+export function onLinkReceived(
+  callback: CliqItCallback<CliqItLinkReceivedPayload>
 ): () => void;
 
-/** @deprecated Use onDeepLink */
+/** @deprecated Use onLinkReceived */
+export function onDeepLink(
+  callback: CliqItCallback<CliqItLinkReceivedPayload>
+): () => void;
+
+/** @deprecated Use onLinkReceived */
 export function onDeferredMatch(
-  callback: CliqItCallback<CliqItDeepLinkPayload>
+  callback: CliqItCallback<CliqItLinkReceivedPayload>
 ): () => void;
 
 export function onLinkLookup(
@@ -78,6 +85,7 @@ declare const _default: {
   LinkField: typeof LinkField;
   configure: typeof configure;
   handleUrl: typeof handleUrl;
+  onLinkReceived: typeof onLinkReceived;
   onDeepLink: typeof onDeepLink;
   onDeferredMatch: typeof onDeferredMatch;
   onLinkLookup: typeof onLinkLookup;

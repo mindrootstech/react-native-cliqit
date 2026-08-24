@@ -1,15 +1,23 @@
 # react-native-cliqit
 
-React Native bridge for **CliqIt** deferred deep linking (iOS + Android).
+React Native bridge for **CliqIt** deferred deep linking.
+
+- **iOS:** ships `CliqIt.xcframework` inside this package (no separate CliqIt pod line needed)
+- **Android:** stub only for now
+
+## Install
 
 ```bash
-npm install github:mindrootstech/react-native-cliqit#unify-onDeepLink-2.0.7
+npm install react-native-cliqit
+# or local:
+# npm install ../MRTDeepLink/react-native-cliqit
+
 cd ios && pod install && cd ..
 ```
 
-## Usage
+Rebuild the iOS app after install.
 
-One listener for **direct + deferred** (same fields):
+## Usage
 
 ```js
 import { useEffect } from 'react';
@@ -17,39 +25,32 @@ import { Linking } from 'react-native';
 import CliqIt from 'react-native-cliqit';
 
 useEffect(() => {
-  const off = CliqIt.onDeepLink(({ result, error }) => {
-    if (error) return;
-    // status: opened | matched | notMatched | failed | alreadyReported
-    if (result?.shouldNavigate) {
-      // navigate to result.path
+  CliqIt.configure('pk_live_…');
+
+  const offLink = CliqIt.onLinkReceived((payload) => {
+    // Direct + deferred share the same fields
+    console.log(payload.status, payload.path, payload.isDeferred, payload.slug);
+    if (payload.shouldNavigate) {
+      // navigate to payload.path
     }
   });
 
-  CliqIt.configure({ apiKey: 'pk_live_…' });
+  Linking.getInitialURL().then((url) => {
+    if (url) CliqIt.handleUrl(url);
+  });
+  const linkSub = Linking.addEventListener('url', ({ url }) => {
+    CliqIt.handleUrl(url);
+  });
 
-  Linking.getInitialURL().then((url) => url && CliqIt.handleUrl({ url }));
-  const sub = Linking.addEventListener('url', ({ url }) => CliqIt.handleUrl({ url }));
-
-  return () => { off(); sub.remove(); };
+  return () => {
+    offLink();
+    linkSub.remove();
+  };
 }, []);
 ```
 
-### `onDeepLink` result fields
-
-| Field | Notes |
-|-------|--------|
-| `status` | `opened` \| `matched` \| `notMatched` \| `failed` \| `alreadyReported` |
-| `path` / `destinationPath` | In-app path (empty when nothing to open) |
-| `isDeferred` | `true` for deferred outcomes |
-| `shouldNavigate` | `true` when you should route |
-| `matched` / `slug` / `tier` / `score` / `confidence` | Deferred attribution |
-| `url` / `source` / `query` / `pathComponents` | Common link fields |
-
-`onDeferredMatch` is **deprecated** (alias of deferred events on `onDeepLink`).
-
-Also: `onLinkLookup`, `onVerify`, `LinkField`.
-
 ## Notes
 
-- iOS ships `CliqIt.xcframework` in this package.
-- Rebuild the native app after upgrading.
+- One listener: `onLinkReceived` — `status` is `opened` | `matched` | `notMatched` | `failed` | `alreadyReported`.
+- Navigate when `shouldNavigate` (or non-empty `path` + opened/matched).
+- iOS 15+.

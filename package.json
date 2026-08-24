@@ -1,7 +1,7 @@
 {
   "name": "react-native-cliqit",
   "version": "2.0.7",
-  "description": "React Native bridge for CliqIt deferred deep linking (iOS + Android).",
+  "description": "React Native bridge for CliqIt deferred deep linking (iOS).",
   "main": "src/index.js",
   "types": "src/index.d.ts",
   "react-native": "src/index.js",
@@ -11,9 +11,11 @@
     "ios",
     "android",
     "react-native-cliqit.podspec",
-    "react-native.config.js",
     "README.md"
   ],
+  "scripts": {
+    "test": "echo \"no tests yet\""
+  },
   "keywords": [
     "react-native",
     "cliqit",
@@ -22,11 +24,6 @@
   ],
   "author": "MindRoots",
   "license": "UNLICENSED",
-  "homepage": "https://github.com/mindrootstech/react-native-cliqit",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/mindrootstech/react-native-cliqit.git"
-  },
   "peerDependencies": {
     "react": "*",
     "react-native": "*"
