@@ -3,8 +3,7 @@ module.exports = {
     platforms: {
       ios: {},
       android: {
-        packageImportPath: 'import com.cliqit.CliqItPackage;',
-        packageInstance: 'new CliqItPackage()',
+        // Android SDK not shipped yet — package installs as a no-op stub.
       },
     },
   },

@@ -1,10 +1,7 @@
 package com.cliqit
 
 import com.cliqit.sdk.CliqItSDK
-import com.cliqit.sdk.DeferredMatchOutcome
 import com.cliqit.sdk.LinkField
-import com.cliqit.sdk.LinkLookupResult
-import com.cliqit.sdk.VerifyOutcome
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -16,10 +13,7 @@ class CliqItModule(private val reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext) {
 
   private var hasListeners = false
-  private var pendingDeepLink: WritableMap? = null
-  private var pendingDeferredMatch: WritableMap? = null
-  private var pendingLinkLookup: WritableMap? = null
-  private var pendingVerify: WritableMap? = null
+  private var pendingLink: WritableMap? = null
   private var handlersBound = false
 
   override fun getName(): String = "CliqItModule"
@@ -60,19 +54,7 @@ class CliqItModule(private val reactContext: ReactApplicationContext) :
     CliqItSDK.init(reactContext)
     bindHandlersIfNeeded()
     CliqItSDK.configure(apiKey)
-
-    if (CliqItSDK.hasDeferredMatchBeenReported && !CliqItSDK.isDeferredMatchInFlight) {
-      emitOrBuffer(
-        "CliqItDeferredMatch",
-        Arguments.createMap().apply {
-          putString("status", "alreadyReported")
-          putString(
-            "note",
-            "Deferred match already ran on this install. Clear app data to retest.",
-          )
-        },
-      ) { pendingDeferredMatch = it }
-    }
+    CliqItSDK.notifyAlreadyReportedIfNeeded()
   }
 
   @ReactMethod
@@ -85,7 +67,7 @@ class CliqItModule(private val reactContext: ReactApplicationContext) :
     if (handlersBound) return
     handlersBound = true
 
-    CliqItSDK.onDeepLink { payload ->
+    CliqItSDK.onLinkReceived { payload ->
       val query = Arguments.createMap()
       payload.query.forEach { (k, v) -> query.putString(k, v) }
       val components = Arguments.createArray()
@@ -97,135 +79,24 @@ class CliqItModule(private val reactContext: ReactApplicationContext) :
         putMap("query", query)
         putString("source", payload.source)
         putBoolean("isDeferred", payload.isDeferred)
+        putString("status", payload.status)
+        payload.matched?.let { putBoolean("matched", it) }
+        putOpt(this, "tier", payload.tier)
+        putOpt(this, "confidence", payload.confidence)
+        payload.score?.let { putDouble("score", it) }
+        putOpt(this, "slug", payload.slug)
+        putOpt(this, "destinationPath", payload.destinationPath)
+        putOpt(this, "error", payload.errorMessage)
+        putBoolean("shouldNavigate", payload.shouldNavigate)
       }
-      emitOrBuffer("CliqItDeepLink", map) { pendingDeepLink = it }
-    }
-
-    CliqItSDK.onDeferredMatch { outcome ->
-      val map = Arguments.createMap()
-      when (outcome) {
-        is DeferredMatchOutcome.Matched -> {
-          map.putString("status", "matched")
-          putOpt(map, "destinationPath", outcome.info.destinationPath)
-          putOpt(map, "slug", outcome.info.slug)
-          putOpt(map, "tier", outcome.info.tier)
-          putOpt(map, "confidence", outcome.info.confidence)
-          outcome.info.score?.let { map.putDouble("score", it) }
-        }
-        is DeferredMatchOutcome.NotMatched -> {
-          map.putString("status", "notMatched")
-          putOpt(map, "tier", outcome.info.tier)
-          outcome.info.score?.let { map.putDouble("score", it) }
-        }
-        is DeferredMatchOutcome.Failed -> {
-          map.putString("status", "failed")
-          map.putString("error", outcome.error)
-        }
-      }
-      emitOrBuffer("CliqItDeferredMatch", map) { pendingDeferredMatch = it }
-    }
-
-    CliqItSDK.onDirectLinkLookup { result ->
-      val map = Arguments.createMap()
-      when (result) {
-        is LinkLookupResult.Resolved -> {
-          val d = result.details
-          map.putString("status", "resolved")
-          putOpt(map, LinkField.destination, d.destination)
-          putOpt(map, LinkField.iosDestination, d.iosDestination)
-          putOpt(map, LinkField.androidDestination, d.androidDestination)
-          putOpt(map, LinkField.ogTitle, d.ogTitle)
-          putOpt(map, LinkField.ogDescription, d.ogDescription)
-          putOpt(map, LinkField.ogImage, d.ogImage)
-          putOpt(map, LinkField.ogUrl, d.ogUrl)
-          putOpt(map, LinkField.slug, d.slug)
-          putOpt(map, LinkField.webFallback, d.webFallback)
-          putOpt(map, LinkField.showInterstitial, d.field(LinkField.showInterstitial))
-          putOpt(map, LinkField.isDeepLink, d.field(LinkField.isDeepLink))
-          putOpt(map, LinkField.appleTeamId, d.appleTeamId)
-          putOpt(map, LinkField.iosBundleId, d.iosBundleId)
-          putOpt(map, LinkField.androidPackageName, d.androidPackageName)
-          putOpt(map, LinkField.resolvedPath, d.resolvedPath)
-        }
-        is LinkLookupResult.Failed -> {
-          map.putString("status", "failed")
-          map.putString("error", result.error)
-        }
-      }
-      emitOrBuffer("CliqItLinkLookup", map) { pendingLinkLookup = it }
-    }
-
-    CliqItSDK.onVerify { outcome ->
-      val map = Arguments.createMap()
-      when (outcome) {
-        is VerifyOutcome.Passed -> {
-          map.putString("status", "ok")
-          map.putBoolean("ok", true)
-          putOpt(map, "appId", outcome.result.appId)
-          putOpt(map, "appName", outcome.result.appName)
-          map.putString("message", outcome.result.mismatchMessage)
-          map.putMap("checks", checksMap(outcome.result.checks))
-          map.putString("raw", outcome.result.rawJSON)
-        }
-        is VerifyOutcome.Mismatched -> {
-          map.putString("status", "mismatch")
-          map.putBoolean("ok", false)
-          putOpt(map, "appId", outcome.result.appId)
-          putOpt(map, "appName", outcome.result.appName)
-          map.putString("message", outcome.result.mismatchMessage)
-          map.putMap("checks", checksMap(outcome.result.checks))
-          map.putString("raw", outcome.result.rawJSON)
-        }
-        is VerifyOutcome.Error -> {
-          map.putString("status", "failed")
-          map.putBoolean("ok", false)
-          map.putString("error", outcome.message)
-        }
-      }
-      emitOrBuffer("CliqItVerify", map) { pendingVerify = it }
-    }
-  }
-
-  private fun checksMap(checks: Map<String, com.cliqit.sdk.VerifyCheck>): WritableMap {
-    val out = Arguments.createMap()
-    checks.forEach { (key, check) ->
-      val item = Arguments.createMap()
-      putOpt(item, "actual", check.actual)
-      putOpt(item, "expected", check.expected)
-      item.putBoolean("match", check.match)
-      out.putMap(key, item)
-    }
-    return out
-  }
-
-  private fun emitOrBuffer(
-    event: String,
-    body: WritableMap,
-    buffer: (WritableMap) -> Unit,
-  ) {
-    if (hasListeners) {
-      sendEvent(event, body)
-    } else {
-      buffer(body)
+      if (hasListeners) sendEvent("CliqItLinkReceived", map) else pendingLink = map
     }
   }
 
   private fun flushPending() {
-    pendingDeepLink?.let {
-      pendingDeepLink = null
-      sendEvent("CliqItDeepLink", it)
-    }
-    pendingDeferredMatch?.let {
-      pendingDeferredMatch = null
-      sendEvent("CliqItDeferredMatch", it)
-    }
-    pendingLinkLookup?.let {
-      pendingLinkLookup = null
-      sendEvent("CliqItLinkLookup", it)
-    }
-    pendingVerify?.let {
-      pendingVerify = null
-      sendEvent("CliqItVerify", it)
+    pendingLink?.let {
+      pendingLink = null
+      sendEvent("CliqItLinkReceived", it)
     }
   }
 

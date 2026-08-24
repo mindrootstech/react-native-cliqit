@@ -6,10 +6,10 @@ Pod::Spec.new do |s|
   s.name             = 'react-native-cliqit'
   s.version          = package['version']
   s.summary          = package['description']
-  s.homepage         = 'https://github.com/mindrootstech/react-native-cliqit'
+  s.homepage         = 'https://github.com/mindrootstech/CliqIt'
   s.license          = { :type => 'UNLICENSED' }
   s.authors          = { 'MindRoots' => 'info@mindroots.com' }
-  s.source           = { :git => 'https://github.com/mindrootstech/react-native-cliqit.git', :tag => "v#{s.version}" }
+  s.source           = { :git => 'https://github.com/mindrootstech/CliqIt.git', :tag => "rn-#{s.version}" }
 
   s.platforms        = { :ios => '15.0' }
   s.swift_version    = '5.0'
