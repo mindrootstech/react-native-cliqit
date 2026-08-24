@@ -1,7 +1,6 @@
 package com.cliqit
 
 import com.cliqit.sdk.CliqItSDK
-import com.cliqit.sdk.DeferredMatchOutcome
 import com.cliqit.sdk.LinkField
 import com.cliqit.sdk.LinkLookupResult
 import com.cliqit.sdk.VerifyOutcome
@@ -17,7 +16,6 @@ class CliqItModule(private val reactContext: ReactApplicationContext) :
 
   private var hasListeners = false
   private var pendingDeepLink: WritableMap? = null
-  private var pendingDeferredMatch: WritableMap? = null
   private var pendingLinkLookup: WritableMap? = null
   private var pendingVerify: WritableMap? = null
   private var handlersBound = false
@@ -60,19 +58,7 @@ class CliqItModule(private val reactContext: ReactApplicationContext) :
     CliqItSDK.init(reactContext)
     bindHandlersIfNeeded()
     CliqItSDK.configure(apiKey)
-
-    if (CliqItSDK.hasDeferredMatchBeenReported && !CliqItSDK.isDeferredMatchInFlight) {
-      emitOrBuffer(
-        "CliqItDeferredMatch",
-        Arguments.createMap().apply {
-          putString("status", "alreadyReported")
-          putString(
-            "note",
-            "Deferred match already ran on this install. Clear app data to retest.",
-          )
-        },
-      ) { pendingDeferredMatch = it }
-    }
+    CliqItSDK.notifyAlreadyReportedIfNeeded()
   }
 
   @ReactMethod
@@ -97,32 +83,17 @@ class CliqItModule(private val reactContext: ReactApplicationContext) :
         putMap("query", query)
         putString("source", payload.source)
         putBoolean("isDeferred", payload.isDeferred)
+        putString("status", payload.status)
+        payload.matched?.let { putBoolean("matched", it) }
+        putOpt(this, "tier", payload.tier)
+        putOpt(this, "confidence", payload.confidence)
+        payload.score?.let { putDouble("score", it) }
+        putOpt(this, "slug", payload.slug)
+        putOpt(this, "destinationPath", payload.destinationPath)
+        putOpt(this, "error", payload.errorMessage)
+        putBoolean("shouldNavigate", payload.shouldNavigate)
       }
       emitOrBuffer("CliqItDeepLink", map) { pendingDeepLink = it }
-    }
-
-    CliqItSDK.onDeferredMatch { outcome ->
-      val map = Arguments.createMap()
-      when (outcome) {
-        is DeferredMatchOutcome.Matched -> {
-          map.putString("status", "matched")
-          putOpt(map, "destinationPath", outcome.info.destinationPath)
-          putOpt(map, "slug", outcome.info.slug)
-          putOpt(map, "tier", outcome.info.tier)
-          putOpt(map, "confidence", outcome.info.confidence)
-          outcome.info.score?.let { map.putDouble("score", it) }
-        }
-        is DeferredMatchOutcome.NotMatched -> {
-          map.putString("status", "notMatched")
-          putOpt(map, "tier", outcome.info.tier)
-          outcome.info.score?.let { map.putDouble("score", it) }
-        }
-        is DeferredMatchOutcome.Failed -> {
-          map.putString("status", "failed")
-          map.putString("error", outcome.error)
-        }
-      }
-      emitOrBuffer("CliqItDeferredMatch", map) { pendingDeferredMatch = it }
     }
 
     CliqItSDK.onDirectLinkLookup { result ->
@@ -214,10 +185,6 @@ class CliqItModule(private val reactContext: ReactApplicationContext) :
     pendingDeepLink?.let {
       pendingDeepLink = null
       sendEvent("CliqItDeepLink", it)
-    }
-    pendingDeferredMatch?.let {
-      pendingDeferredMatch = null
-      sendEvent("CliqItDeferredMatch", it)
     }
     pendingLinkLookup?.let {
       pendingLinkLookup = null

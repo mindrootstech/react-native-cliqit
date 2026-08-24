@@ -54,14 +54,11 @@ function listen(eventName, mapRaw, callback) {
   return () => sub.remove();
 }
 
+/** Unified direct + deferred payload. `status: failed` → error set. */
 function mapDeepLink(raw) {
-  return { result: raw ?? null, error: null };
-}
-
-function mapDeferredMatch(raw) {
-  if (!raw) return { result: null, error: 'Empty deferred match payload' };
+  if (!raw) return { result: null, error: 'Empty deep link payload' };
   if (raw.status === 'failed') {
-    return { result: null, error: raw.error || 'Deferred match failed' };
+    return { result: raw, error: raw.error || 'Link / deferred match failed' };
   }
   return { result: raw, error: null };
 }
@@ -79,7 +76,6 @@ function mapVerify(raw) {
   if (raw.status === 'failed') {
     return { result: null, error: raw.error || raw.message || 'Verify failed' };
   }
-  // ok + mismatch both come as result (mismatch is identity check, not transport error)
   return { result: raw, error: null };
 }
 
@@ -128,14 +124,27 @@ const CliqIt = {
     }
   },
 
-  /** @param {(payload: { result: object | null, error: string | null }) => void} callback */
+  /**
+   * Direct opens + deferred match outcomes (same fields).
+   * @param {(payload: { result: object | null, error: string | null }) => void} callback
+   */
   onDeepLink(callback) {
     return listen('CliqItDeepLink', mapDeepLink, callback);
   },
 
-  /** @param {(payload: { result: object | null, error: string | null }) => void} callback */
+  /**
+   * @deprecated Use onDeepLink — same unified payload (filter `isDeferred` / `status`).
+   * @param {(payload: { result: object | null, error: string | null }) => void} callback
+   */
   onDeferredMatch(callback) {
-    return listen('CliqItDeferredMatch', mapDeferredMatch, callback);
+    if (typeof callback !== 'function') {
+      throw new Error('CliqIt.onDeferredMatch: pass ({ result, error }) => { ... }');
+    }
+    const sub = emitter.addListener('CliqItDeepLink', (raw) => {
+      if (!raw?.isDeferred && raw?.status !== 'alreadyReported') return;
+      callback(mapDeepLink(raw));
+    });
+    return () => sub.remove();
   },
 
   /** @param {(payload: { result: object | null, error: string | null }) => void} callback */

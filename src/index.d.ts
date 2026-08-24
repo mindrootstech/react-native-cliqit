@@ -7,6 +7,7 @@ export type CliqItCallback<T = any> = (
   payload: CliqItCallbackPayload<T>
 ) => void;
 
+/** Unified direct + deferred result (same fields every time). */
 export type CliqItDeepLinkPayload = {
   url: string;
   path: string;
@@ -14,27 +15,20 @@ export type CliqItDeepLinkPayload = {
   query: Record<string, string>;
   source: string;
   isDeferred: boolean;
+  /** opened | matched | notMatched | failed | alreadyReported */
+  status: 'opened' | 'matched' | 'notMatched' | 'failed' | 'alreadyReported' | string;
+  matched?: boolean | null;
+  tier?: string | null;
+  confidence?: string | null;
+  score?: number | null;
+  slug?: string | null;
+  destinationPath?: string | null;
+  error?: string | null;
+  shouldNavigate?: boolean;
 };
 
-export type CliqItDeferredMatchResult =
-  | {
-      status: 'matched';
-      destinationPath?: string | null;
-      slug?: string | null;
-      tier?: string | null;
-      score?: number | null;
-      confidence?: string | null;
-    }
-  | {
-      status: 'notMatched';
-      tier?: string | null;
-      score?: number | null;
-      confidence?: string | null;
-    }
-  | {
-      status: 'alreadyReported';
-      note?: string;
-    };
+/** @deprecated Use CliqItDeepLinkPayload */
+export type CliqItDeferredMatchResult = CliqItDeepLinkPayload;
 
 export type CliqItLinkLookupResult = {
   status: 'resolved';
@@ -67,8 +61,9 @@ export function onDeepLink(
   callback: CliqItCallback<CliqItDeepLinkPayload>
 ): () => void;
 
+/** @deprecated Use onDeepLink */
 export function onDeferredMatch(
-  callback: CliqItCallback<CliqItDeferredMatchResult>
+  callback: CliqItCallback<CliqItDeepLinkPayload>
 ): () => void;
 
 export function onLinkLookup(

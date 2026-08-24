@@ -7,14 +7,13 @@ class CliqItModule: RCTEventEmitter {
   private var hasListeners = false
   // ponytail: RN listeners attach after configure; buffer one shot so events aren't dropped
   private var pendingDeepLink: [String: Any]?
-  private var pendingDeferredMatch: [String: Any]?
   private var pendingLinkLookup: [String: Any]?
   private var pendingVerify: [String: Any]?
 
   override static func requiresMainQueueSetup() -> Bool { true }
 
   override func supportedEvents() -> [String]! {
-    ["CliqItDeepLink", "CliqItDeferredMatch", "CliqItLinkLookup", "CliqItVerify"]
+    ["CliqItDeepLink", "CliqItLinkLookup", "CliqItVerify"]
   }
 
   override func startObserving() {
@@ -28,39 +27,21 @@ class CliqItModule: RCTEventEmitter {
 
   @objc
   func configure(_ apiKey: String) {
-    // Handlers that may fire during configure must be registered first where possible.
     CliqItSDK.shared.onVerify { [weak self] result in
       self?.emitVerify(result)
     }
 
-    // SDK requires configure() before onDeepLink / onDeferredMatch.
     CliqItSDK.shared.configure(apiKey: apiKey)
 
     CliqItSDK.shared.onDeepLink { [weak self] payload in
       self?.emitDeepLink(payload)
     }
 
-    CliqItSDK.shared.onDeferredMatch { [weak self] outcome in
-      self?.emitDeferred(outcome)
-    }
-
     CliqItSDK.shared.onDirectLinkLookup { [weak self] result in
       self?.emitLinkLookup(result)
     }
 
-    // Cold start after a prior match: SDK won't run again — tell JS instead of hanging forever.
-    if CliqItSDK.shared.hasDeferredMatchBeenReported,
-       !CliqItSDK.shared.isDeferredMatchInFlight
-    {
-      emitBody(
-        event: "CliqItDeferredMatch",
-        body: [
-          "status": "alreadyReported",
-          "note": "Deferred match already ran on this install. Delete the app (or clear UserDefaults) to retest.",
-        ],
-        pendingKey: \.pendingDeferredMatch
-      )
-    }
+    CliqItSDK.shared.notifyAlreadyReportedIfNeeded()
   }
 
   @objc
@@ -94,44 +75,24 @@ class CliqItModule: RCTEventEmitter {
   // MARK: - Emit / buffer
 
   private func emitDeepLink(_ payload: CliqItPayload) {
-    let body: [String: Any] = [
+    var body: [String: Any] = [
       "url": payload.url.absoluteString,
       "path": payload.path,
       "pathComponents": payload.pathComponents,
       "query": payload.queryParameters,
       "source": payload.source.rawValue,
       "isDeferred": payload.isDeferred,
+      "status": payload.status.rawValue,
+      "shouldNavigate": payload.shouldNavigate,
     ]
+    if let matched = payload.matched { body["matched"] = matched }
+    if let tier = payload.tier { body["tier"] = tier }
+    if let confidence = payload.confidence { body["confidence"] = confidence }
+    if let score = payload.score { body["score"] = score }
+    if let slug = payload.slug { body["slug"] = slug }
+    if let destinationPath = payload.destinationPath { body["destinationPath"] = destinationPath }
+    if let errorMessage = payload.errorMessage { body["error"] = errorMessage }
     emitBody(event: "CliqItDeepLink", body: body, pendingKey: \.pendingDeepLink)
-  }
-
-  private func emitDeferred(_ outcome: CliqItDeferredMatchOutcome) {
-    let body: [String: Any]
-    switch outcome {
-    case .matched(let info):
-      body = [
-        "status": "matched",
-        "destinationPath": info.destinationPath as Any,
-        "slug": info.slug as Any,
-        "tier": info.tier as Any,
-        "score": info.score as Any,
-        "confidence": info.confidence as Any,
-      ]
-    case .notMatched(let info):
-      body = [
-        "status": "notMatched",
-        "tier": info.tier as Any,
-        "score": info.score as Any,
-      ]
-    case .failed(let error):
-      body = [
-        "status": "failed",
-        "error": error.localizedDescription,
-      ]
-    @unknown default:
-      return
-    }
-    emitBody(event: "CliqItDeferredMatch", body: body, pendingKey: \.pendingDeferredMatch)
   }
 
   private func emitLinkLookup(_ result: Result<CliqItLinkDetails, CliqItDeferredMatchError>) {
@@ -221,10 +182,6 @@ class CliqItModule: RCTEventEmitter {
     if let deep = pendingDeepLink {
       pendingDeepLink = nil
       sendEvent(withName: "CliqItDeepLink", body: deep)
-    }
-    if let match = pendingDeferredMatch {
-      pendingDeferredMatch = nil
-      sendEvent(withName: "CliqItDeferredMatch", body: match)
     }
     if let lookup = pendingLinkLookup {
       pendingLinkLookup = nil

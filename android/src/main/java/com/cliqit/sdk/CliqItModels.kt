@@ -26,7 +26,19 @@ data class CliqItPayload(
   val query: Map<String, String>,
   val source: String,
   val isDeferred: Boolean,
-)
+  /** opened | matched | notMatched | failed | alreadyReported */
+  val status: String = "opened",
+  val matched: Boolean? = null,
+  val tier: String? = null,
+  val confidence: String? = null,
+  val score: Double? = null,
+  val slug: String? = null,
+  val destinationPath: String? = path.ifEmpty { null },
+  val errorMessage: String? = null,
+) {
+  val shouldNavigate: Boolean
+    get() = path.isNotEmpty() && (status == "opened" || status == "matched")
+}
 
 data class DeferredMatchInfo(
   val matched: Boolean,

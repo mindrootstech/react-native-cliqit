@@ -64,11 +64,29 @@ object CliqItSDK {
     }
   }
 
+  @Deprecated("Use onDeepLink — unified payload for direct + deferred")
   fun onDeferredMatch(handler: (DeferredMatchOutcome) -> Unit) {
     deferredHandler = handler
     lastDeferredOutcome?.let { outcome ->
       mainHandler.post { handler(outcome) }
     }
+  }
+
+  /** Emit alreadyReported via onDeepLink when match already ran this install. */
+  fun notifyAlreadyReportedIfNeeded() {
+    if (!hasDeferredMatchBeenReported || isDeferredMatchInFlight) return
+    deliver(
+      CliqItPayload(
+        url = CliqItDefaults.SERVER_URL,
+        path = "",
+        pathComponents = emptyList(),
+        query = emptyMap(),
+        source = "deferred",
+        isDeferred = true,
+        status = "alreadyReported",
+        errorMessage = "Deferred match already ran on this install.",
+      ),
+    )
   }
 
   fun onDirectLinkLookup(handler: (LinkLookupResult) -> Unit) {
@@ -228,8 +246,28 @@ object CliqItSDK {
                 Log.e(TAG, "❌ deferred match error: ${outcome.error}")
             }
             mainHandler.post { deferredHandler?.invoke(outcome) }
-            if (outcome is DeferredMatchOutcome.Matched) {
-              maybeDeliverDeferred(outcome.info)
+            when (outcome) {
+              is DeferredMatchOutcome.Matched -> {
+                deliverDeferredOutcome(outcome.info, matched = true)
+              }
+              is DeferredMatchOutcome.NotMatched -> {
+                deliverDeferredOutcome(outcome.info, matched = false)
+              }
+              is DeferredMatchOutcome.Failed -> {
+                deliver(
+                  CliqItPayload(
+                    url = CliqItDefaults.SERVER_URL,
+                    path = "",
+                    pathComponents = emptyList(),
+                    query = emptyMap(),
+                    source = "deferred",
+                    isDeferred = true,
+                    status = "failed",
+                    matched = false,
+                    errorMessage = outcome.error,
+                  ),
+                )
+              }
             }
           },
           onFailure = { err ->
@@ -238,6 +276,19 @@ object CliqItSDK {
             val outcome = DeferredMatchOutcome.Failed(message)
             lastDeferredOutcome = outcome
             mainHandler.post { deferredHandler?.invoke(outcome) }
+            deliver(
+              CliqItPayload(
+                url = CliqItDefaults.SERVER_URL,
+                path = "",
+                pathComponents = emptyList(),
+                query = emptyMap(),
+                source = "deferred",
+                isDeferred = true,
+                status = "failed",
+                matched = false,
+                errorMessage = message,
+              ),
+            )
           },
         )
       } catch (e: Exception) {
@@ -246,26 +297,52 @@ object CliqItSDK {
         val outcome = DeferredMatchOutcome.Failed(message)
         lastDeferredOutcome = outcome
         mainHandler.post { deferredHandler?.invoke(outcome) }
+        deliver(
+          CliqItPayload(
+            url = CliqItDefaults.SERVER_URL,
+            path = "",
+            pathComponents = emptyList(),
+            query = emptyMap(),
+            source = "deferred",
+            isDeferred = true,
+            status = "failed",
+            matched = false,
+            errorMessage = message,
+          ),
+        )
       } finally {
         matchInFlight.set(false)
       }
     }
   }
 
-  private fun maybeDeliverDeferred(info: DeferredMatchInfo) {
-    val prefs = prefs() ?: return
-    if (prefs.getBoolean(CliqItDefaults.KEY_DEFERRED_DELIVERED, false)) return
-    if (receivedDirectThisSession || pendingPayload != null) return
-    val path = LinkDetails.normalizePath(info.destinationPath) ?: return
-    prefs.edit().putBoolean(CliqItDefaults.KEY_DEFERRED_DELIVERED, true).apply()
+  private fun deliverDeferredOutcome(info: DeferredMatchInfo, matched: Boolean) {
+    val prefs = prefs()
+    val alreadyDelivered = prefs?.getBoolean(CliqItDefaults.KEY_DEFERRED_DELIVERED, false) == true
+    val navigate = matched &&
+      !alreadyDelivered &&
+      !receivedDirectThisSession &&
+      pendingPayload == null
+    val dest = LinkDetails.normalizePath(info.destinationPath)
+    val openPath = if (navigate && dest != null) dest else ""
+    if (navigate && dest != null) {
+      prefs?.edit()?.putBoolean(CliqItDefaults.KEY_DEFERRED_DELIVERED, true)?.apply()
+    }
     deliver(
       CliqItPayload(
-        url = "${CliqItDefaults.SERVER_URL}$path",
-        path = path,
-        pathComponents = path.split('/').filter { it.isNotEmpty() },
+        url = "${CliqItDefaults.SERVER_URL}${dest ?: "/"}",
+        path = openPath,
+        pathComponents = openPath.split('/').filter { it.isNotEmpty() },
         query = emptyMap(),
         source = "deferred",
         isDeferred = true,
+        status = if (matched) "matched" else "notMatched",
+        matched = matched,
+        tier = info.tier,
+        confidence = info.confidence,
+        score = info.score,
+        slug = info.slug,
+        destinationPath = dest,
       ),
     )
   }
